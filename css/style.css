@@ -71,7 +71,8 @@ p { margin: 6px 0; }
 .wrap { width: 100%; max-width: var(--maxw); margin: 0 auto; padding: 0 24px; }
 .topbar { position: sticky; top: 0; z-index: 20; background: var(--header-bg); border-bottom: 1px solid var(--line); }
 .topbar-inner { display: flex; align-items: center; gap: 12px; height: 60px; }
-.brand { margin: 0; font-size: calc(17px * var(--fs)); font-weight: 800; letter-spacing: -.02em; white-space: nowrap; }
+.brand { margin: 0; font-size: calc(17px * var(--fs)); font-weight: 800; letter-spacing: -.02em; white-space: nowrap; display: flex; align-items: center; gap: 8px; }
+.brand img { width: 1.5em; height: 1.5em; }
 .subj-nav { display: flex; align-self: stretch; margin-left: auto; overflow-x: auto; scrollbar-width: none; }
 .subj-nav::-webkit-scrollbar { display: none; }
 .subj-nav button {
