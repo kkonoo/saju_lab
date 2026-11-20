@@ -1,48 +1,40 @@
-# 앱 아이콘(icons/app-*.png): 보라 타일 위에 오행 다섯 점과 가운데 태극 느낌의 원
-# maskable = 안드로이드·아이폰용, 배경을 꽉 채우고 그림은 가운데 안전 영역 안에
-# 실행: pip install pillow && python tools/make-icons.py
-import math
+"""앱 아이콘(icons/*.png)을 icons/icon.svg에서 그려요.
+
+    python3 tools/make-icons.py      (Playwright 필요: pip install playwright && playwright install chromium)
+
+icon.svg = 둥근 타일(512 기준 모서리 114) 위에 흰 심볼 하나. 심볼은 가운데 288px 안에 두고,
+디테일은 타일 색으로 파내요. 그림을 바꾸려면 icon.svg만 고치고 다시 돌려요.
+- app-*.png          둥근 사각형 (PC·안드로이드)
+- app-maskable-*.png 꽉 찬 사각형 (기기가 알아서 동그랗게·둥글게 자름)
+- apple-touch-icon   꽉 찬 사각형, 투명 없음 (아이폰). icons/apple-touch-icon.png가 있는 앱만
+"""
+import asyncio
+import re
 from pathlib import Path
-from PIL import Image, ImageDraw
 
-OUT = Path(__file__).resolve().parent.parent / "icons"
-TILE, LIGHT = "#3B2A6B", "#F5F4F0"
-DOTS = ["#2E9A57", "#E04848", "#C99208", "#B8BEC8", "#4D7BE8"]  # 목 화 토 금 수 (상생 순서로 시계방향)
-S = 4
+from playwright.async_api import async_playwright
 
-def draw(size, maskable):
-    big = size * S
-    im = Image.new("RGBA", (big, big), (0, 0, 0, 0))
-    d = ImageDraw.Draw(im)
-    u = big / 512
-    if maskable:
-        d.rectangle([0, 0, big, big], fill=TILE); k, off = 0.76, 512 * 0.12
-    else:
-        d.rounded_rectangle([40 * u, 40 * u, 472 * u, 472 * u], radius=104 * u, fill=TILE); k, off = 1.0, 0
-    P = lambda x, y: ((x * k + off) * u, (y * k + off) * u)
-    R = lambda r: r * k * u
-    cx, cy = 256, 256
-    # 오행 고리
-    for i, c in enumerate(DOTS):
-        a = -math.pi / 2 + i * 2 * math.pi / 5
-        x, y = cx + 128 * math.cos(a), cy + 128 * math.sin(a)
-        px, py = P(x, y); r = R(40)
-        d.ellipse([px - r, py - r, px + r, py + r], fill=c)
-    # 가운데 음양
-    px, py = P(cx, cy); r = R(62)
-    d.ellipse([px - r, py - r, px + r, py + r], fill=LIGHT)
-    d.pieslice([px - r, py - r, px + r, py + r], 90, 270, fill=TILE)
-    r2 = r / 2
-    d.ellipse([px - r2, py - r, px + r2, py], fill=TILE)
-    d.ellipse([px - r2, py, px + r2, py + r], fill=LIGHT)
-    rr = R(10)
-    d.ellipse([px - rr, py - r2 - rr, px + rr, py - r2 + rr], fill=LIGHT)
-    d.ellipse([px - rr, py + r2 - rr, px + rr, py + r2 + rr], fill=TILE)
-    d.ellipse([px - r, py - r, px + r, py + r], outline=LIGHT, width=int(R(4)))
-    return im.resize((size, size), Image.LANCZOS)
+ICONS = Path(__file__).resolve().parent.parent / 'icons'
+SVG = (ICONS / 'icon.svg').read_text(encoding='utf-8')
+SQUARE = re.sub(r'rx="\d+"', 'rx="0"', SVG, count=1)  # 맨 앞 타일만 모서리 없이 (심볼 안 둥근 모서리는 그대로)
 
-OUT.mkdir(exist_ok=True)
-for s in (192, 512):
-    draw(s, False).save(OUT / f"app-{s}.png")
-    draw(s, True).save(OUT / f"app-maskable-{s}.png")
-print("ok")
+JOBS = [
+    ('app-192.png', SVG, 192), ('app-512.png', SVG, 512),
+    ('app-maskable-192.png', SQUARE, 192), ('app-maskable-512.png', SQUARE, 512),
+]
+if (ICONS / 'apple-touch-icon.png').exists():
+    JOBS.append(('apple-touch-icon.png', SQUARE, 180))
+
+
+async def main():
+    async with async_playwright() as p:
+        b = await p.chromium.launch()
+        pg = await b.new_page()
+        for name, svg, size in JOBS:
+            await pg.set_viewport_size({'width': size, 'height': size})
+            await pg.set_content(f'<style>html,body{{margin:0;background:transparent}}svg{{display:block;width:{size}px;height:{size}px}}</style>{svg}')
+            await pg.screenshot(path=str(ICONS / name), omit_background=name != 'apple-touch-icon.png')
+            print(name)
+        await b.close()
+
+asyncio.run(main())
