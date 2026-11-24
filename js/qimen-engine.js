@@ -144,24 +144,26 @@ function hkJiRel(a, b) { // { 沖: '子午', 刑: '寅巳', … } 있는 것만
   if (a === b && '辰午酉亥'.includes(a)) out.自刑 = a + a;
   return out;
 }
-// 칸 표시: 수를 지지로 바꿔(五는 戌이되 손4궁에서는 辰, 十은 未) 沖 > 怨嗔 > 刑·自刑 > 破(육합 짝은 빼고) 중 하나, 害가 곁들면 (害)를 붙이고 害뿐이면 殺.
-// 四·五는 九金殺. 참고 앱 1988-10-10 판(寅巳刑(害)·卯午破·戌未刑·申亥殺·子酉破), 1964-12-06 판(손4궁 五·五 辰辰自刑), 1985-09-20 판(곤2궁 五·五 표시 없음)과 맞춤
+// 홍국수 → 지지(설명용): 五는 戌이되 손4궁(辰巳)에서는 辰, 十은 未
 const hkJiOf = (n, q) => (n === 5 && q === 4 ? '辰' : HK_JI[n]);
-function hkRelLabel(n1, n2, q) {
-  if ((n1 === 4 && n2 === 5) || (n1 === 5 && n2 === 4)) return '九金殺';
-  const r = hkJiRel(hkJiOf(n1, q), hkJiOf(n2, q));
-  const main = r.沖 ? `${r.沖}沖` : r.怨嗔 ? `${r.怨嗔}怨嗔` : r.刑 ? `${r.刑}刑` : r.自刑 ? `${r.自刑}自刑` : r.破 && !r.合 ? `${r.破}破` : '';
-  return main ? main + (r.害 ? '(害)' : '') : r.害 ? `${r.害}殺` : '';
-}
-// 중궁 局: 같은 수이거나(참고 앱 1975-05-23 판 四·四) 같은 음양끼리 극(진극)이거나 지지 沖이면 沖局 > 怨嗔局 > 음양이 다른 극(가극)이면 戰局 > 刑·害·破(육합 짝은 빼고)면 刑破害局 > 和局
-function hkGuk(nh, ne) {
-  const a = HK_OH(nh), b = HK_OH(ne), geuk = GEUK[a] === b || GEUK[b] === a;
-  const r = hkJiRel(HK_JI[nh], HK_JI[ne]);
-  if (nh === ne || r.沖 || (geuk && nh % 2 === ne % 2)) return '沖局';
-  if (r.怨嗔) return '怨嗔局';
-  if (geuk) return '戰局';
-  return r.刑 || r.自刑 || r.害 || (r.破 && !r.合) ? '刑破害局' : '和局';
-}
+// 칸 표시(형충파해)와 중궁 局은 참고 앱(기문둔갑F)의 표를 그대로 씀 — 두 중궁수만으로 정해짐
+const HK_LAB_NAMES = ["寅申刑","卯酉沖","午午自刑","寅巳刑(害)","子酉破","戌未刑","卯午破","申亥殺","巳戌怨嗔","寅酉怨嗔","卯申怨嗔","巳亥沖","酉酉自刑","子午沖","九金殺","子卯刑","辰辰自刑","巳申刑","亥亥自刑","寅申刑(沖)"];
+const HK_LAB_TBL = { // 지반 중궁수 → 천반 중궁수 1~9마다 궁 1~9의 표시(0 없음, a… = HK_LAB_NAMES). T는 지반 중궁 五를 十으로 돌린 판
+  1: '0ab000ba000000000000000c000ddefegghf000000000ijji00kk0l0m0nn00000oop0p00000q00000',
+  2: '000000000000000000defhdghfe000000000jji0ikk000m00000000oo00p00p00q0000000000r0r00',
+  3: '000c00000efhgdhfed000000000ji00jk00im0ln000nloo00000p00q000000000000r00r00s0aa000',
+  4: 'fhggefedd000000000i00kj00ij00n0m0n00o00po0p00q000000000000000000s0b0000a000000000',
+  5: '00000000000kki0ijjln000nl0m00p0op00o0000q0000000r00r00s0bt000tb0000000000c0000000',
+  6: '0kk00ijjin0000l0m00p00000oo00000000q00r00r0000ba0s0a00000000000c00000000gghfhddef',
+  7: '000nn0m0lp00p00oo00000000q00r0000000bt000tb0s0000000000000c0000ghfegdefh000000000',
+  8: '00p0poo00000000q00r00r000000000000s000000000000000000chfedgefhg000000000k000kj000',
+  9: '00000q00000r0r0000000aa0s0b0000000000000000c0feddhfhgg00000000000ijki00k0nl000ln0',
+  'T': '0r000000r00abis0ba0000000000000o0c00eddeqhggh0000000000ijj000kkn00m0ln00p00o000p0',
+};
+const hkLabelOf = (ch, ce, q, fiveTen) => { const c = HK_LAB_TBL[ce === 5 && fiveTen ? 'T' : ce][(ch - 1) * 9 + q - 1]; return c === '0' ? '' : HK_LAB_NAMES[c.charCodeAt(0) - 97]; };
+// 局: (천반 중궁수 + 지반 중궁수)의 끝자리 — 0·4·9 和局, 1·3·6 戰局, 2·8 沖局, 5 刑破害局, 7 怨嗔局 (지반 중궁 五를 十으로 돌리면 十으로 셈)
+const HK_GUK_BY_SUM = ['和局', '戰局', '沖局', '戰局', '和局', '刑破害局', '戰局', '怨嗔局', '沖局', '和局'];
+const hkGuk = (nh, ne) => HK_GUK_BY_SUM[(nh + ne) % 10];
 // 두 수의 짝 읽기 (천반 a → 지반 b): 하도 생성수 짝(一六·二七·三八·四九·五十), 같은 수, 생극(양음이 다르면 진생·가극, 같으면 가생·진극)
 const HK_HADO = { 水: '일육공종(一六共宗)', 火: '이칠동도(二七同道)', 木: '삼팔위붕(三八爲朋)', 金: '사구위우(四九爲友)', 土: '오십동도(五十同途)' };
 function hkPair(a, b) {
@@ -212,14 +214,16 @@ function hkSinsal(p, earth, yang) { // → { 궁: [{ name, z, fu }] }
 }
 // p: 사주 { year, month, day, hour }, sajuYear: 태어난 해(입춘 기준) — 소운·행년 나이 계산용, yang: 이 판이 양둔인지(天乙·팔문), born: 원명국 { yang, ju }(소운)
 // lead: 팔문을 이끄는 기둥(원명국 'hour', 年局 'year', 月局 'month', 日局 'day')
-function honggukCalc(p, male, sajuYear, yang, born, lead = 'hour') {
+// fiveTen: 지반 중궁수가 五일 때 바깥 지반수를 十에서 돌림(감1궁 一 …) — 참고 앱의 다른 방식(🔧 보정)
+function honggukCalc(p, male, sajuYear, yang, born, lead = 'hour', fiveTen = false) {
   const gz = [p.year, p.month, p.day, p.hour];
   const sumG = gz.reduce((a, g) => a + GAN.indexOf(g[0]) + 1, 0), sumJ = gz.reduce((a, g) => a + JI.indexOf(g[1]) + 1, 0);
   const ch = sumG % 9 || 9, ce = sumJ % 9 || 9;
   const n10 = v => mod(v, 10) || 10;
   const heaven = {}, earth = {};
-  for (let q = 1; q <= 9; q++) { heaven[q] = q === 5 ? ch : n10(ch - q); earth[q] = q === 5 ? ce : n10(ce + q); }
-  const missH = mod(ch + 5, 10), missE = mod(ce + 5, 10); // 빠진 수(十이 그 몫을 함)
+  const ceRing = ce === 5 && fiveTen ? 10 : ce; // 바깥 지반수를 돌리는 기준(중궁 칸에는 그대로 五)
+  for (let q = 1; q <= 9; q++) { heaven[q] = q === 5 ? ch : n10(ch - q); earth[q] = q === 5 ? ce : n10(ceRing + q); }
+  const missH = mod(ch + 5, 10), missE = mod(ceRing + 5, 10); // 빠진 수(十이 그 몫을 함)
   const yrs = (n, miss) => (n === 10 ? miss : n);
   const se = +Object.keys(QM_GUNG_JI).find(k => QM_GUNG_JI[k].includes(p.day[1])); // 世: 일지가 속한 궁
   const s = earth[se], seGan = HK_GAN[s];
@@ -241,8 +245,8 @@ function honggukCalc(p, male, sajuYear, yang, born, lead = 'hour') {
     heaven: heaven[k], earth: earth[k],
     relH: hkYuk(s, heaven[k]), relE: k === se ? '世' : hkYuk(s, earth[k]),
     yunyeon: yunyeon[k] || '', door: doors[k] || '', unseong: k === 5 ? [] : [...(HK_UN_ORDER[k] || QM_GUNG_JI[k])].map(z => ({ z, u: unseong(seGan, z) })),
-    daeun: daeun[k], label: hkRelLabel(heaven[k], earth[k], k), ages: [], sinsal: sinsal[k] || [],
+    daeun: daeun[k], label: hkLabelOf(ch, ce, k, fiveTen), ages: [], sinsal: sinsal[k] || [],
   };
   for (let a = 1; a <= 100; a++) palaces[hkSoun(sajuYear + a - 1, born)].ages.push(a); // 참고 앱은 90세 넘게도 적음(93세까지 봄)
-  return { type: 'hongguk', sumG, sumJ, ch, ce, missH, missE, se, seNum: s, seGan, base, guk: hkGuk(ch, ce), palaces, kongDay: xunOf(p.day).kong, dayJi: p.day[1], male, sajuYear, bon: hkBonmyeong(sajuYear, male), yang, born, lead: yang ? lead : 'day' };
+  return { type: 'hongguk', sumG, sumJ, ch, ce, missH, missE, se, seNum: s, seGan, base, guk: hkGuk(ch, ceRing), palaces, kongDay: xunOf(p.day).kong, dayJi: p.day[1], male, sajuYear, bon: hkBonmyeong(sajuYear, male), yang, born, lead: yang ? lead : 'day', fiveTen: ce === 5 && fiveTen };
 }

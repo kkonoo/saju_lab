@@ -254,7 +254,7 @@ function qimenBirth(top, out) {
     st.slot = cd.slot || '';
     const r = qimenAt(...parseDT({ date: cd.date, time: i.time }), qmOpt());
     const b0 = cd.k === 'won' ? r : qimenAt(...parseDT(i), qmOpt()), birth = b0.pillars, born = { yang: b0.dun === '양둔', ju: b0.ju }; // 소운은 원명국의 둔·국수로
-    const hk = honggukCalc(r.pillars, i.male, birth.sajuYear, r.dun === '양둔', born, { won: 'hour', year: 'year', month: 'month', day: 'day' }[cd.k]);
+    const hk = honggukCalc(r.pillars, i.male, birth.sajuYear, r.dun === '양둔', born, { won: 'hour', year: 'year', month: 'month', day: 'day' }[cd.k], prefs.qmFive === 'ten');
     const thisYear = +today.slice(0, 4), won = cd.k === 'won';
     const hv = { hk, layer: prefs.qmLayer || 'both', show: prefs.qmShow || {}, thisYear, won, P: r.pillars }; // 대운·소운은 원명국에만
     if (won) { hv.years = {}; for (let y = thisYear; y < thisYear + 9; y++) hv.years[hkSoun(y, born)] = y; }
@@ -718,6 +718,9 @@ function qimenRules() {
     ruleRow('국 정하는 법', [['zhirun', '초신접기 (置閏)'], ['chaibo', '절기중심법 (拆補)']], 'qmJu', 'zhirun', {
       chaibo: '그날이 든 절기와 그날의 부두(직전 甲·己일)로 상·중·하원을 정해요. 중국 연국 기문에서 흔한 방식이에요.',
       zhirun: '상원 부두부터 절기마다 15일씩 붙이고, 초신이 9일 이상 쌓이면 망종·대설에 윤국을 둬요. 한국 홍연기문 계열에서 많이 쓰고, 참고 앱과 같아요. 이 앱의 기본이에요.' }),
+    ruleRow('홍국 지반 중궁 五', [['five', '五 그대로 (감1궁 六 …)'], ['ten', '十으로 돌림 (감1궁 一 …)']], 'qmFive', 'five', {
+      five: '지반 중궁수가 五면 바깥 지반수를 五에서 하나씩 더해 놓아요(감1궁 六, 곤2궁 七 …). 다른 중궁수와 같은 방식이에요.',
+      ten: '지반 중궁수가 五면 중궁은 五로 두고 바깥 지반수는 十에서 돌려요(감1궁 一, 곤2궁 二 … 궁 번호와 같음). 참고 앱(기문둔갑F)에 이 방식 표가 따로 있어요. 국 이름도 지반을 十으로 셈해요.' }),
     ruleRow('양둔 팔신', [['jj', '구진·주작'], ['hm', '백호·현무']], 'qmGods', 'jj', {
       hm: '양둔·음둔 모두 직부 등사 태음 육합 백호 현무 구지 구천.',
       jj: '양둔은 직부 등사 태음 육합 구진 주작 구지 구천, 음둔은 백호·현무(陽遁用勾陳朱雀). 참고 앱과 같아요. 이 앱의 기본이에요.' }),

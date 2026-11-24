@@ -282,15 +282,14 @@ function hkYukPair(u, l) { // 위 u, 아래 l
   return say(HK_YUK_GEUK[b], l, u, '아래의');
 }
 const HK_GUK_KO = { 和局: '화국', 戰局: '전국', 沖局: '충국', 怨嗔局: '원진국', 刑破害局: '형파해국' };
-const HK_GUK_MEAN = { 和局: '천반·지반이 서로 생하거나 같은 기운이라 순하게 흘러요.', 戰局: '천반·지반이 음양이 다른 채로 서로 극해서(가극) 부딪히고 바뀌는 판으로 봐요.',
-  沖局: '천반·지반이 같은 수이거나, 같은 음양끼리 극하거나(진극), 지지로 충이라 부딪힘·이동이 큰 판으로 봐요.', 怨嗔局: '천반·지반 지지가 원진이라 원망·애증이 얽히는 판으로 봐요.',
-  刑破害局: '천반·지반 지지가 형·해·파 관계라 꺾이고 깨지는 일을 조심하는 판으로 봐요.' };
+const HK_GUK_MEAN = { 和局: '순하게 흘러가는 판으로 봐요.', 戰局: '부딪히고 다투며 바뀌는 판으로 봐요.',
+  沖局: '부딪힘·이동·변동이 큰 판으로 봐요.', 怨嗔局: '원망·애증이 얽히는 판으로 봐요.', 刑破害局: '꺾이고 깨지는 일을 조심하는 판으로 봐요.' };
 const HK_SS_KIND = { 劫: ['겁살', '劫殺', '빼앗기거나 갑자기 꺾이는 일'], 馬: ['역마', '驛馬', '이동·변동·바깥 활동'], 亡: ['망신', '亡身', '체면이 깎이거나 구설'],
   年: ['연살', '年殺', '도화 — 매력·인기·이성'], 華: ['화개', '華蓋', '예술·종교·학문, 홀로 깊어짐'] };
 const HK_SS_ONE = { 日祿: ['일록', '일간의 녹(祿) — 먹고사는 힘·자리'], 天乙: ['천을귀인', '도와주는 귀인'], 天馬: ['천마', '좋은 말 — 승진·이동이 순조로움'] };
 const ssKo = n => HK_SS_ONE[n]?.[0] || `${n[0] === '歲' ? '세' : '일'}${HK_SS_KIND[n[1]][0].slice(0, 1)}`;
 const HK_REL_SUF = [['怨嗔', '원진'], ['自刑', '자형'], ['沖', '충'], ['刑', '형'], ['破', '파'], ['殺', '살']];
-const relKo = l => { if (l === '九金殺') return '구금살'; const b = l.replace('(害)', ''); return ko(b.slice(0, 2)) + HK_REL_SUF.find(([a]) => b.endsWith(a))[1] + (b !== l ? '(해)' : ''); };
+const relKo = l => { if (l === '九金殺') return '구금살'; const [, b, x] = l.match(/^([^(]+)(?:\((.)\))?$/); return ko(b.slice(0, 2)) + HK_REL_SUF.find(([a]) => b.endsWith(a))[1] + (x ? `(${x === '害' ? '해' : '충'})` : ''); };
 // 칩으로 켜고 끄는 것(기본은 연도·천반·홍국수와 위아래 육친). 묶음: 때 | 연국 칸 글자 | 홍국 칸 글자·표시 | 칸 칠하기
 const QM_CHIPS = [[['daeun', '대운'], ['soun', '소운']], [['door', '팔문'], ['star', '구성'], ['god', '팔신'], ['jiban', '지반']],
   [['yun', '유년'], ['un', '12운성'], ['rel', '형충'], ['sinsal', '신살']], [['dong', '동처']]];
@@ -328,9 +327,9 @@ function hkParts(p, r, hv) { // 홍국 한 궁의 조각들 + 칸 통째 설명 
     ...x.unseong.map(u => `${ko(u.z)}(${u.z}): ${u.u}(${UN_HJ[u.u][0]})`), x.unseong.some(u => u.u === '절') ? '절(絶)은 포(胞)라고도 해서 칸에는 胞로 적어요(참고 앱과 같게).' : '', `世의 지반수 ${HK_HAN[hk.seNum]}를 천간 ${ko(hk.seGan)}(${hk.seGan})로 보고(${OH_KO[ohOf(hk.seGan)]}·${isYangGan(hk.seGan) ? '양' : '음'}), 이 궁의 지지에서 12운성을 매겨요.`], ['mr-12unseong', 'qm-hk-se']) : '';
   const lab = on('rel') && x.label ? tip('hk-lab', x.label, `${relKo(x.label)}(${x.label})`, [
     x.label === '九金殺' ? '천반·지반에 사(四)와 오(五)가 함께 있어요(4+5=9, 金). 구금살(九金殺)이라 해서 다치거나 꺾이는 일을 조심해요.'
-      : x.label === '辰辰自刑' ? '천반·지반이 모두 오(五)예요. 손4궁(辰巳)의 五는 辰으로 봐서 辰辰 자형(自刑)이라 스스로 꺾이는 일을 조심해요.'
-      : `천반수 ${HK_HAN[x.heaven]}를 ${ko(hkJiOf(x.heaven, p))}(${hkJiOf(x.heaven, p)}), 지반수 ${HK_HAN[x.earth]}를 ${ko(hkJiOf(x.earth, p))}(${hkJiOf(x.earth, p)})로 보면 둘이 ${relKo(x.label).slice(2)}(${x.label.slice(2)}) 관계예요.`,
-    '충(沖)은 부딪힘·이동, 원진(怨嗔)은 원망·애증, 형(刑)은 꺾임·다툼, 파(破)는 깨짐·틀어짐으로 봐요. 해(害)는 방해·손해라 곁들면 (害)로, 해만 있으면 살(殺)로 적어요(예: 申亥殺).', short('qm-hk-rel')], ['qm-hk-rel', 'base-chung', 'base-wonjin', 'base-hyeong']) : '';
+      : `천반수 ${HK_HAN[x.heaven]}·지반수 ${HK_HAN[x.earth]}를 지지로 바꾸면 ${ko(x.label.slice(0, 2))}(${x.label.slice(0, 2)})라 ${relKo(x.label).slice(2)}(${x.label.slice(2)}) 관계예요.`,
+    '충(沖)은 부딪힘·이동, 원진(怨嗔)은 원망·애증, 형(刑)은 꺾임·다툼, 파(破)는 깨짐·틀어짐으로 봐요. 해(害)는 방해·손해라 곁들면 (害)로, 해만 있으면 살(殺)로 적어요(예: 申亥殺).',
+    '어느 칸에 무엇을 적는지는 참고 앱(기문둔갑F)의 표를 그대로 따라요. 같은 두 수라도 궁에 따라 적지 않는 칸이 있어요.', short('qm-hk-rel')], ['qm-hk-rel', 'base-chung', 'base-wonjin', 'base-hyeong']) : '';
   const ss = on('sinsal') && x.sinsal.length ? h('div', 'hk-ss', ...x.sinsal.map(s => tip(s.fu ? 'fu' : '', (s.fu ? '伏' : '') + s.name, `${s.fu ? '복' : ''}${ssKo(s.name)}(${s.fu ? '伏' : ''}${s.name})`, [
     HK_SS_ONE[s.name] ? HK_SS_ONE[s.name][1] : `${s.name[0] === '歲' ? `연지 ${ko(hv.P.year[1])}(${hv.P.year[1]})` : `일지 ${ko(hv.P.day[1])}(${hv.P.day[1]})`} 기준 ${HK_SS_KIND[s.name[1]][0]}(${HK_SS_KIND[s.name[1]][1]}) — ${HK_SS_KIND[s.name[1]][2]}`,
     `이 신살의 지지는 ${ko(s.z)}(${s.z})예요. ${'劫馬亡'.includes(s.name[1]) || HK_SS_ONE[s.name] ? `지지의 홍국수(${HK_JI_NUM[s.z]})가 지반수인 궁에 놓아요.` : '그 지지가 속한 궁에 놓아요.'}`,
@@ -424,7 +423,7 @@ function drawQimen(r, aiFor, hv) { // hv: 명국이면 홍국 { hk, layer, show,
       const head = h('div', 'hk-head', h('div', 'gname', QM_GUNG[p].replace(/\(.*\)/, '')), h('span', 'grow'), marks);
       const top = h('div', 'hk-top',
         center && hong ? tip('hk-guk', hk.guk, `${HK_GUK_KO[hk.guk]}(${hk.guk})`, [`중궁 천반수 ${HK_HAN[hk.ch]}(${OH_KO[HK_OH(hk.ch)]}·${hk.ch % 2 ? '양' : '음'}) · 지반수 ${HK_HAN[hk.ce]}(${OH_KO[HK_OH(hk.ce)]}·${hk.ce % 2 ? '양' : '음'})`, HK_GUK_MEAN[hk.guk],
-          '정하는 순서: 같은 수이거나 같은 음양끼리 극(진극)이거나 지지 충이면 충국(沖局) → 원진이면 원진국(怨嗔局) → 음양이 다른 극(가극)이면 전국(戰局) → 형·해·파(육합 짝은 빼고)면 형파해국(刑破害局) → 아니면 화국(和局). 참고 앱 판과 맞춘 규칙이에요.', short('qm-hk-guk')], ['qm-hk-guk']) : '',
+          `정하는 법: 중궁 천반수와 지반수를 더한 끝자리로 정해요. ${HK_HAN[hk.ch]} + ${hk.fiveTen ? '十(지반 五를 十으로 돌림)' : HK_HAN[hk.ce]} = ${hk.ch + (hk.fiveTen ? 10 : hk.ce)} → 끝자리 ${(hk.ch + (hk.fiveTen ? 10 : hk.ce)) % 10}. 끝자리 0·4·9 화국, 1·3·6 전국, 2·8 충국, 5 형파해국, 7 원진국이에요(참고 앱 기문둔갑F의 표와 같음).`, short('qm-hk-guk')], ['qm-hk-guk']) : '',
         ...(hp ? hp.top : []));
       const stemH = yeon && !center ? heavenTip('hk-stem') : '', stemE = yeon && (center || on('jiban')) ? earth : '';
       const relRow = (rl, du) => Object.assign(['', rl, du, ''], { span: true });

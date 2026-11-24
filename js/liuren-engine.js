@@ -63,13 +63,12 @@ function liurenCalc(dayGz, woljang, shi, day = true, opt = {}) { // opt: 신살�
   const uniq = [];
   ke.forEach(k => { if (!uniq.some(u => u.up === k.up && u.down === k.down)) uniq.push(k); });
   const yangDay = isYangGan(dg);
-  // 섭해 간편법
+  const bubi = new Set(ke.map(k => k.up + (k.n === 1 ? LR_GIGUNG[dg] : k.down))).size < 4; // 사과 불비: 1과 아래는 일간의 기궁으로 견줌
+  // 섭해 간편법: 지반 맹(寅申巳亥) → 중(子午卯酉)에 앉은 것, 그래도 같으면 양일 간상신·음일 지상신.
+  // 참고 앱(六壬) 표 720과 중 717과가 같음(깊이를 세는 섭해는 더 많이 어긋남)
   const seophae = cands => {
-    const meng = '寅申巳亥', jung = '子午卯酉';
-    for (const grp of [meng, jung]) {
-      const hit = [...new Set(cands.filter(k => grp.includes(down(k.up))).map(k => k.up))];
-      if (hit.length === 1) return hit[0];
-    }
+    const ups = [...new Set(cands.map(k => k.up))];
+    for (const grp of ['寅申巳亥', '子午卯酉']) { const hit = ups.filter(u => grp.includes(down(u))); if (hit.length === 1) return hit[0]; }
     return yangDay ? ganUp : jiUp;
   };
   const pickByYang = (cands, kind) => {
@@ -88,7 +87,7 @@ function liurenCalc(dayGz, woljang, shi, day = true, opt = {}) { // opt: 신살�
     if (xia.length || shang.length) { const p = pickByYang(xia.length ? xia : shang, xia.length ? 'xia' : 'shang'); chu = p.chu; how = '복음이지만 극이 있어 극을 씀'; }
     else { chu = yangDay ? ganUp : jiUp; how = yangDay ? '극이 없는 양일 → 간상신이 초전' : '극이 없는 음일 → 지상신이 초전'; }
     let mid = LR_HYEONG[chu];
-    if (mid === chu) mid = yangDay ? jiUp : ganUp;
+    if (mid === chu) mid = chu === ganUp ? jiUp : ganUp; // 초전이 자형이면 간상·지상 중 초전이 아닌 쪽
     let end = LR_HYEONG[mid];
     if (end === mid || end === chu) end = JI[mod(JI.indexOf(mid) + 6, 12)];
     r = { san: [chu, mid, end], method: '복음과', how: how + '. 중전은 초전의 형, 말전은 중전의 형(자형이면 충)' };
@@ -98,10 +97,10 @@ function liurenCalc(dayGz, woljang, shi, day = true, opt = {}) { // opt: 신살�
   } else if (off === 6) { // 반음 무극: 정란사
     r = { san: [LR_YEOKMA[dz], jiUp, ganUp], method: '반음과 · 정란사', how: '반음인데 극이 없어 일지의 역마가 초전, 중전 지상신, 말전 간상신' };
   } else {
-    // 요극: 상신이 일간을 극(호시) 먼저, 없으면 일간이 상신을 극(탄사)
+    // 요극: 상신이 일간을 극(호시) 먼저, 없으면 일간이 상신을 극(탄사). 팔전일(일간 기궁 = 일지)이면 요극보다 팔전
     const others = uniq.slice(1);
     const hosi = others.filter(k => lrGeuk(k.up, dg)), tansa = others.filter(k => lrGeuk(dg, k.up));
-    if (hosi.length || tansa.length) {
+    if ((hosi.length || tansa.length) && LR_GIGUNG[dg] !== dz) {
       const cands = hosi.length ? hosi : tansa;
       const ups = [...new Set(cands.map(k => k.up))];
       const same = ups.filter(u => lrYang(u) === yangDay);
@@ -110,7 +109,7 @@ function liurenCalc(dayGz, woljang, shi, day = true, opt = {}) { // opt: 신살�
     } else if (LR_GIGUNG[dg] === dz) { // 팔전
       const chu = yangDay ? JI[mod(JI.indexOf(ganUp) + 2, 12)] : JI[mod(JI.indexOf(ke[3].up) - 2, 12)];
       r = { san: [chu, ganUp, ganUp], method: '팔전과', how: yangDay ? '팔전일, 극이 없어 간상신부터 순행 셋째가 초전, 중·말전은 간상신' : '팔전일, 극이 없어 4과 상신부터 역행 셋째가 초전, 중·말전은 간상신' };
-    } else if (uniq.length < 4) { // 별책
+    } else if (bubi) { // 별책
       const chu = yangDay ? up(LR_GIGUNG[LR_GANHAP[dg]]) : LR_SAMHAP_NEXT[dz];
       r = { san: [chu, ganUp, ganUp], method: '별책과', how: yangDay ? '사과가 셋뿐이고 극이 없어 양일 → 간합한 천간의 기궁 위 천반이 초전' : '사과가 셋뿐이고 극이 없어 음일 → 일지 삼합의 앞 지지가 초전', };
     } else { // 묘성
