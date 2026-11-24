@@ -291,7 +291,7 @@ const ssKo = n => HK_SS_ONE[n]?.[0] || `${n[0] === '歲' ? '세' : '일'}${HK_SS
 const HK_REL_SUF = [['怨嗔', '원진'], ['自刑', '자형'], ['沖', '충'], ['刑', '형'], ['破', '파'], ['殺', '살']];
 const relKo = l => { if (l === '九金殺') return '구금살'; const [, b, x] = l.match(/^([^(]+)(?:\((.)\))?$/); return ko(b.slice(0, 2)) + HK_REL_SUF.find(([a]) => b.endsWith(a))[1] + (x ? `(${x === '害' ? '해' : '충'})` : ''); };
 // 칩으로 켜고 끄는 것(기본은 연도·천반·홍국수와 위아래 육친). 묶음: 때 | 연국 칸 글자 | 홍국 칸 글자·표시 | 칸 칠하기
-const QM_CHIPS = [[['daeun', '대운'], ['soun', '소운']], [['door', '팔문'], ['star', '구성'], ['god', '팔신'], ['jiban', '지반']],
+const QM_CHIPS = [[['daeun', '대운'], ['soun', '소운']], [['door', '팔문'], ['star', '구성'], ['god', '팔신'], ['jiban', '지반'], ['kiui', '기의백격']],
   [['yun', '유년'], ['un', '12운성'], ['rel', '형충'], ['sinsal', '신살']], [['dong', '동처']]];
 
 function hkParts(p, r, hv) { // 홍국 한 궁의 조각들 + 칸 통째 설명 줄 + AI에 줄 요약
@@ -340,7 +340,9 @@ function hkParts(p, r, hv) { // 홍국 한 궁의 조각들 + 칸 통째 설명 
     `소운이 이 궁에 드는 해예요. 올해부터 9년을 아홉 궁에 하나씩 적었어요${hv.years[p] === hv.thisYear ? ' — 올해예요' : ''}.`, short('qm-hk-soun')], ['qm-hk-soun']) : '';
   const mo = hv.months?.[p]?.length ? tip(`hk-yr${hv.months[p].includes(hv.nowMonth) ? ' now' : ''}`, `${hv.months[p].join('·')}월`, `음력 ${hv.months[p].join('·')}월`, [
     `이 달의 월지(${hv.months[p].map(m => `${m}월 ${JI[(m + 1) % 12]}`).join(', ')})가 속한 궁이에요. 달은 해마다 같은 궁에 들어요(1월 寅은 간8궁, 5월 午는 리9궁 …).`, short('qm-hk-gukgi')], ['qm-hk-gukgi']) : '';
-  const kong = p !== 5 && [...QM_GUNG_JI[p]].some(z => hk.kongDay.includes(z)) ? tip('hk-kong', '○', `일공(日空) ${hk.kongDay.join('')}`, [`일주 순(旬)의 공망 ${hk.kongDay.join('')}이 이 궁 지지에 들어요. 이 궁의 일은 비거나 늦어진다고 봐요.`], ['base-gongmang']) : '';
+  const kmark = hk.fiveTen ? '◉' : p === hk.ce ? '●' : '○'; // 참고 앱처럼: 지반 중궁수와 같은 번호의 궁은 ●, 지반 중궁 五를 十으로 돌린 판은 ◉
+  const kong = p !== 5 && [...QM_GUNG_JI[p]].some(z => hk.kongDay.includes(z)) ? tip('hk-kong', kmark, `일공(日空) ${hk.kongDay.join('')}`, [`일주 순(旬)의 공망 ${hk.kongDay.join('')}이 이 궁 지지에 들어요. 이 궁의 일은 비거나 늦어진다고 봐요.`,
+    kmark === '○' ? '' : `참고 앱처럼 ${kmark === '●' ? `지반 중궁수(${HK_HAN[hk.ce]})와 번호가 같은 궁의 공망은 ●로` : '지반 중궁 五를 十으로 돌린 판의 공망은 ◉로'} 칠했어요.`], ['base-gongmang']) : '';
   const lines = [
     `홍국: 천반수 ${HK_HAN[x.heaven]} ${HK_REL_KO[x.relH]}(${x.relH}) · 지반수 ${HK_HAN[x.earth]} ${HK_REL_KO[x.relE]}(${x.relE})`,
     `두 수의 짝: ${HK_HAN[x.heaven]}·${HK_HAN[x.earth]} — ${pr.text}`,
@@ -384,7 +386,7 @@ function drawQimen(r, aiFor, hv) { // hv: 명국이면 홍국 { hk, layer, show,
     const doorKh = door && kh(door, DOOR_HJ[door]), godKh = x.god && kh(x.god, GOD_HJ[x.god]), starName = x.star?.split('·')[0];
     const hp = hong ? hkParts(p, r, hv) : null;
     const marks = h('div', 'marks',
-      hv && hv.haeng === p ? tip('tag warn', '行年', `행년(行年) ${hv.haengYear}`, [`${hv.haengYear}년(${hv.haengYear - hv.hk.sajuYear + 1}세) 행년이 드는 궁이에요${hv.haengFrom5 ? '(중5궁 → 곤2궁 기궁)' : ''}.`, short('qm-hk-haeng')], ['qm-hk-haeng']) : null,
+      hv && hv.haeng === p ? tip('tag warn', '行年', `행년(行年) ${hv.haengYear}`, [`${hv.haengYear}년(${hv.haengAge}세) 행년이 드는 궁이에요. 행년은 세는 나이만으로 정해요(${hv.hk.male ? '남자 1세 리9궁, 2세부터 태7→건6→감1→간8→진3→손4→리9→곤2' : '여자 1~7세 감1→건6→태7→곤2→리9→손4→진3, 8세부터 감1→건6→태7→곤2→리9→손4→진3→간8'}).`, short('qm-hk-haeng')], ['qm-hk-haeng']) : null,
       p === r.zhifuTo ? tip('tag', '직부', `직부(直符) ${starKh(r.zhifu)}`, [`순수 ${r.xun}의 의(${r.fuYi})가 지반에 있던 궁의 별 ${starKh(r.zhifu)}가 직부가 되어 시간(時干) 자리로 와요. 이 궁이 그 자리예요.`, short('qm-jikbu')], ['qm-jikbu', 'qm-sunsu']) : null,
       p === r.zhishiTo && !hkDoor ? tip('tag', '직사', `직사(直使) ${kh(r.zhishi, DOOR_HJ[r.zhishi])}`, [`순수 궁의 문 ${kh(r.zhishi, DOOR_HJ[r.zhishi])}가 직사가 되어 시지까지 센 만큼 옮겨 와요. 이 궁이 그 자리예요.`, short('qm-jiksa')], ['qm-jiksa', 'qm-sunsu']) : null,
       kong && !hong ? tip('tag bad', '공망', `공망(空亡) ${r.kong.join('')}`, [`시순 공망(${r.kong.join('')})이 이 궁의 지지(${[...QM_GUNG_JI[p]].join('·')})에 들어요. 이 궁의 일은 비거나 늦어진다고 봐요.`, short('qm-gongmang')], ['qm-gongmang']) : null,
@@ -412,7 +414,7 @@ function drawQimen(r, aiFor, hv) { // hv: 명국이면 홍국 { hk, layer, show,
       [...(yeon && p !== 5 ? [STAR_ID[starName], DOOR_ID[door], GOD_ID[x.god], 'qm-cheonban'] : []), hkDoor && p !== 5 ? 'qm-hk-palmun' : null, p === 5 ? 'qm-gigung' : null, p === 5 && hong ? 'qm-hk-guk' : null, kong ? 'qm-gongmang' : null].filter(Boolean));
     const doorCls = GIL_DOOR.includes(door) ? 'gil' : HYUNG_DOOR.includes(door) ? 'hyung' : '';
     const doorTip = big => tip(`${big ? 'door' : 'hk-s door'} ${doorCls}`, big ? doorKh : DOOR_HJ[door][0], `${hkDoor ? '홍국 팔문' : '팔문'} ${doorKh}`, [short(DOOR_ID[door]), ...(TERMS.get(DOOR_ID[door])?.body || []).slice(0, 1),
-      hkDoor ? `홍국 팔문이에요: ${hv.hk.yang ? '양둔이라 이 판을 이끄는 ' : '음둔이라 '}${{ hour: '시주', year: '연주', month: '월주', day: '일주' }[hv.hk.lead]} ${hv.P[hv.hk.lead]}의 60갑자 번호로 감1궁의 문을 정하고, ${hv.hk.yang ? '감1→건6→진3→곤2→간8→태7→손4→리9' : '감1→리9→손4→태7→간8→곤2→진3→건6'} 순서로 휴·생·상·두·경(景)·사·경(驚)·개를 놓아요(참고 앱 판과 맞춘 추정). 연국 팔문은 ${x.door ? kh(x.door, DOOR_HJ[x.door]) : '-'}이에요.` : ''],
+      hkDoor ? `홍국 팔문이에요: 일진 ${hv.P.day}의 60갑자 번호를 사흘씩 묶어 감1궁의 문을 정하고, ${hv.hk.yang ? '양둔이라 감1→건6→진3→곤2→간8→태7→손4→리9' : '음둔이라 감1→리9→손4→태7→간8→곤2→진3→건6'} 순서로 휴·생·상·두·경(景)·사·경(驚)·개를 놓아요. 연국 팔문은 ${x.door ? kh(x.door, DOOR_HJ[x.door]) : '-'}이에요.` : ''],
       [hkDoor ? 'qm-hk-palmun' : null, DOOR_ID[door], 'qm-palmun', 'qm-gilmun'].filter(Boolean));
     const starTip = big => tip(big ? 'star' : 'hk-s star', big ? starKh(x.star) : STAR_HJ[starName][1], `구성 ${starKh(x.star)}`, [short(STAR_ID[starName]), x.star.includes('·') ? '천금성(天禽星)은 중5궁의 별이라 곤2궁의 천예(天芮)와 함께 움직여요(기궁).' : ''], [STAR_ID[starName], 'qm-guseong', x.star.includes('·') ? 'qm-gigung' : null]);
     const godTip = big => tip(big ? 'god' : 'hk-s god', big ? godKh : GOD_1[x.god], `팔신 ${godKh}`, [short(GOD_ID[x.god]), ...(TERMS.get(GOD_ID[x.god])?.body || []).slice(0, 1)], [GOD_ID[x.god], 'qm-palsin']);
@@ -435,8 +437,12 @@ function drawQimen(r, aiFor, hv) { // hv: 명국이면 홍국 { hk, layer, show,
       ];
       // 동처: 세·월·시 지지가 속한 궁과 중궁은 음영, 世(일지) 궁은 분홍 — 천간 표시만 있는 궁은 안 칠함(참고 앱 판 다섯 장과 같음)
       const dong = on('dong') && (center || (mk?.ji || []).some(w => w !== '일')), seCell = on('dong') && hong && p === hk.se;
+      const kq = yeon && on('kiui') && qmKiui(r, p);
+      const kiui = kq ? h('div', 'hk-foot', tip(`hk-kiui ${{ 길: 'gil', 흉: 'hyung' }[kq.gh] || ''}`, `${kq.name} ${kq.verdict}`, `기의백격 ${kq.nameKo}(${kq.name})`, [
+        `천반 ${kq.up} + 지반 ${kq.dn}${center ? '(중5궁은 곤2궁 천반을 얹어 봐요)' : x.heaven.length > 1 ? `(천반 두 글자 중 앞 글자 ${kq.up}로 봐요)` : ''} → ${kq.nameKo}(${kq.name}) · ${kq.verdictKo}(${kq.verdict}) — ${{ 길: '길격', 흉: '흉격', 반: '반길반흉' }[kq.gh]}이에요.`,
+        kq.text, short('qm-kiui')], ['qm-kiui', 'qm-samgi-yugui'])) : '';
       grid.append(box(`qm-cell hk${center ? ' center' : ''}${now ? ' now' : ''}${dong ? ' dong' : ''}${seCell ? ' se-cell' : ''}`, [head, top.children.length ? top : '', hkGrid(rows),
-        hp?.lab ? h('div', 'hk-foot', hp.lab) : '', hp?.ss || '', hp?.ages || ''], palaceHint));
+        kiui, hp?.lab ? h('div', 'hk-foot', hp.lab) : '', hp?.ss || '', hp?.ages || ''], palaceHint));
       continue;
     }
     if (p === 5) {

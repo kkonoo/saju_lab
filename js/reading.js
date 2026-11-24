@@ -30,29 +30,63 @@ function savedNote(st) {
   return st.recName ? h('p', 'panel small', `📁 ${st.recName}`, st.recMemo ? h('span', 'muted', ` — ${st.recMemo}`) : null) : '';
 }
 
-// 생년월일 칸: 양력(날짜) / 음력(년·월·일 + 윤달). 음력은 양력으로 바꿔 i.date에 넣음 (판 계산은 양력·절기로)
-function birthDate(i) {
-  let cal = i.cal || 'solar';
-  const L = i.lunar || {};
-  const solar = inp('date', i.date, { min: '1900-02-05', max: '2100-12-31' });
-  const num = (v, ph, min, max) => inp('number', v, { placeholder: ph, min, max, inputMode: 'numeric' });
-  const ly = num(L.y, '년', 1900, 2100), lm = num(L.m, '월', 1, 12), ld = num(L.d, '일', 1, 30);
-  const leap = inp('checkbox', ''); leap.checked = !!L.leap;
-  const lunar = h('div', 'row', ly, lm, ld, h('label', 'check', leap, '윤달'));
-  const show = () => { solar.hidden = cal === 'lunar'; lunar.hidden = cal !== 'lunar'; };
-  show();
+// 날짜·시각 칸(참고 앱처럼): 년·월·일·시·분 고르기 + 12자리 숫자로 바로 넣기(YYYYMMDDHHmm) + 현재시각.
+// opt.lunar: 양력/음력·윤달을 고름(음력은 양력으로 바꿔 i.date에 넣음 — 판 계산은 양력·절기로). opt.onChange: 값이 바뀔 때마다
+function dtInput(i, opt = {}) {
+  let cal = opt.lunar && i.cal === 'lunar' && i.lunar?.y ? 'lunar' : 'solar';
+  const sel = (n0, n1, unit, fmt = String) => h('select', 'dt-sel', ...Array.from({ length: n1 - n0 + 1 }, (_, k) => Object.assign(h('option', '', fmt(n0 + k) + unit), { value: n0 + k })));
+  const ys = sel(1900, 2100, '년'), ms = sel(1, 12, '월'), ds = h('select', 'dt-sel'), hs = sel(0, 23, '시', pad2), mis = sel(0, 59, '분', pad2);
+  const leap = inp('checkbox', ''), leapBox = h('label', 'check', leap, '윤달');
+  const txt = inp('text', '', { inputMode: 'numeric', maxLength: 12, autocomplete: 'off', placeholder: '숫자 12자리 (예: 199301290930)', className: 'dt-txt' });
+  const fillDays = d => { // 그달 날 수만큼(음력은 30일까지 — 없는 날이면 보기 누를 때 알려 줌)
+    const n = cal === 'lunar' ? 30 : new Date(+ys.value, +ms.value, 0).getDate();
+    ds.replaceChildren(...Array.from({ length: n }, (_, k) => Object.assign(h('option', '', `${k + 1}일`), { value: k + 1 })));
+    ds.value = Math.min(d || 1, n);
+  };
+  const get = () => ({ y: +ys.value, m: +ms.value, d: +ds.value, hh: +hs.value, mi: +mis.value });
+  const syncTxt = () => { const o = get(); txt.value = `${o.y}${pad2(o.m)}${pad2(o.d)}${pad2(o.hh)}${pad2(o.mi)}`; };
+  const put = o => { ys.value = o.y; ms.value = o.m; fillDays(o.d); hs.value = o.hh; mis.value = o.mi; leapBox.hidden = cal !== 'lunar'; };
+  const fromSolar = x => { const [y, m, d] = x.date.split('-').map(Number), [hh, mi] = x.time.split(':').map(Number); return { y, m, d, hh, mi }; };
+  const now = nowInput(), [hh0, mi0] = (i.time || now.time).split(':').map(Number); // 빈 칸이면 지금 날짜·시각으로 채워 둠
+  put(cal === 'lunar' ? { y: i.lunar.y, m: i.lunar.m, d: i.lunar.d, hh: hh0, mi: mi0 } : fromSolar({ date: i.date || now.date, time: i.time || now.time }));
+  leap.checked = cal === 'lunar' && !!i.lunar?.leap;
+  syncTxt();
+  const changed = () => { syncTxt(); opt.onChange?.(); };
+  ys.addEventListener('change', () => { fillDays(+ds.value); changed(); });
+  ms.addEventListener('change', () => { fillDays(+ds.value); changed(); });
+  [ds, hs, mis].forEach(e => e.addEventListener('change', changed));
+  leap.addEventListener('change', changed);
+  txt.addEventListener('input', () => { // 8자리(날짜만)나 12자리가 되면 바로 칸에 반영
+    const t = txt.value.replace(/\D/g, '');
+    if (t.length !== 8 && t.length !== 12) return;
+    const o = { y: +t.slice(0, 4), m: +t.slice(4, 6), d: +t.slice(6, 8), hh: t.length === 12 ? +t.slice(8, 10) : +hs.value, mi: t.length === 12 ? +t.slice(10, 12) : +mis.value };
+    if (o.y < 1900 || o.y > 2100 || !o.m || o.m > 12 || !o.d || o.d > 31 || o.hh > 23 || o.mi > 59) return;
+    put(o);
+    if (t.length === 12) opt.onChange?.();
+  });
+  txt.addEventListener('change', syncTxt);
+  const setNow = () => { cal = 'solar'; calSeg?.querySelectorAll('button').forEach((b, k) => b.classList.toggle('on', k === 0)); leap.checked = false; put(fromSolar(nowInput())); changed(); };
+  const calSeg = opt.lunar ? seg([['solar', '양력'], ['lunar', '음력']], cal, v => { // 바꾸면 같은 날을 그 달력으로 옮겨 적음
+    const o = get();
+    if (v === 'lunar' && cal === 'solar') { const l = solarToLunar(`${o.y}-${pad2(o.m)}-${pad2(o.d)}`); if (l) { Object.assign(o, { y: l.y, m: l.m, d: l.d }); leap.checked = !!l.leap; } }
+    if (v === 'solar' && cal === 'lunar') { const r = lunarToSolar(o.y, o.m, o.d, leap.checked); if (r.date) [o.y, o.m, o.d] = r.date.split('-').map(Number); leap.checked = false; }
+    cal = v; put(o); changed();
+  }) : null;
   return {
-    el: h('div', 'field birth', h('div', 'row', '생년월일', seg([['solar', '양력'], ['lunar', '음력']], cal, v => { cal = v; show(); })), solar, lunar),
+    el: h('div', 'field dt', h('div', 'row', opt.label || '날짜·시각', calSeg, leapBox),
+      h('div', 'dt-grid', ys, ms, ds, hs, mis, button('현재시각', setNow, 'btn')), txt),
     // 보기 버튼을 누를 때: 칸 값을 i로 옮기고, 못 바꾸면 이유를 돌려줌
     read() {
-      i.cal = cal;
-      if (cal === 'solar') { i.date = solar.value; delete i.lunar; return ''; }
-      i.lunar = { y: +ly.value, m: +lm.value, d: +ld.value, leap: leap.checked };
-      if (!i.lunar.y || !i.lunar.m || !i.lunar.d) { i.date = ''; return '음력 년·월·일을 모두 넣어 주세요.'; }
-      const r = lunarToSolar(i.lunar.y, i.lunar.m, i.lunar.d, i.lunar.leap);
+      const o = get();
+      i.time = `${pad2(o.hh)}:${pad2(o.mi)}`;
+      if (opt.lunar) i.cal = cal;
+      if (cal === 'solar') { i.date = `${o.y}-${pad2(o.m)}-${pad2(o.d)}`; delete i.lunar; return ''; }
+      i.lunar = { y: o.y, m: o.m, d: o.d, leap: leap.checked };
+      const r = lunarToSolar(o.y, o.m, o.d, leap.checked);
       i.date = r.date || '';
       return r.err || '';
     },
+    set(x) { put(fromSolar(x)); syncTxt(); }, // 양력 { date, time }으로 칸을 맞춤(이전 시·다음 시 버튼)
   };
 }
 // 나이: 세는 나이 + 만 나이. 명리는 양력 해로 세고(대운 나이와 같게), 기문 홍국은 입춘 기준 해로 셈(참고 앱과 같게)
@@ -91,12 +125,12 @@ function readMyeongri(view) {
   }
   const st = READ.myeongri ||= { input: { date: '', time: '', male: true, unknownHour: false } };
   const i = st.input;
-  const bd = birthDate(i), time = inp('time', i.time);
+  const bd = dtInput(i, { lunar: true, label: '생년월일시' });
   const unk = inp('checkbox', ''); unk.checked = i.unknownHour;
   const sex = seg([[true, '남'], [false, '여']], i.male, v => { i.male = v; });
   const out = h('div');
   const run = () => {
-    st.err = bd.read(); i.time = time.value; i.unknownHour = unk.checked;
+    st.err = bd.read(); i.unknownHour = unk.checked;
     fresh(st);
     draw();
   };
@@ -123,7 +157,7 @@ function readMyeongri(view) {
   }
   view.replaceChildren(
     h('div', 'panel no-print', modeRow,
-      h('div', 'form-grid', bd.el, field('태어난 시각', time), h('div', 'field', '성별', sex),
+      h('div', 'form-grid', bd.el, h('div', 'field', '성별', sex),
         h('label', 'check', unk, '시 모름')),
       h('div', 'row', button('원국 보기', run, 'btn primary'))),
     out);
@@ -148,10 +182,8 @@ function readLiuren(view) {
   const st = READ.liuren ||= { input: { ...nowInput(), dayMode: 'auto', question: '' } };
   const i = st.input;
   const out = h('div');
-  const date = inp('date', i.date), time = inp('time', i.time);
-  const change = () => { i.date = date.value || nowInput().date; i.time = time.value || '12:00'; fresh(st); draw(); };
-  date.addEventListener('change', change); time.addEventListener('change', change);
-  const step = n => { Object.assign(i, shiftHours(i, n)); date.value = i.date; time.value = i.time; fresh(st); draw(); };
+  const dt = dtInput(i, { onChange: () => { dt.read(); fresh(st); draw(); } });
+  const step = n => { Object.assign(i, shiftHours(i, n)); dt.set(i); fresh(st); draw(); };
   function draw() {
     const dm = i.dayMode === 'auto' ? undefined : i.dayMode === 'day';
     const r = liurenAt(...parseDT(i), lrOpt(), dm);
@@ -167,9 +199,9 @@ function readLiuren(view) {
   }
   view.replaceChildren(
     h('div', 'panel no-print',
-      h('div', 'form-grid', field('날짜', date), field('시각', time),
+      h('div', 'form-grid', dt.el,
         h('div', 'field', '주점·야점', seg([['auto', '자동'], ['day', '주점'], ['night', '야점']], i.dayMode, v => { i.dayMode = v; fresh(st); draw(); }))),
-      h('div', 'row', button('‹ 이전 시', () => step(-2), 'btn'), button('지금', () => { Object.assign(i, nowInput()); date.value = i.date; time.value = i.time; fresh(st); draw(); }, 'btn'), button('다음 시 ›', () => step(2), 'btn')),
+      h('div', 'row', button('‹ 이전 시', () => step(-2), 'btn'), button('다음 시 ›', () => step(2), 'btn')),
       askForm(i, !!askText(i))),
     out);
   out.style.marginTop = '12px';
@@ -187,10 +219,8 @@ function readQimen(view) {
   if (mode === 'cmp') return readCompare(top, out);
   const st = READ.qimen ||= { input: { ...nowInput(), question: '' } };
   const i = st.input;
-  const date = inp('date', i.date), time = inp('time', i.time);
-  const change = () => { i.date = date.value || nowInput().date; i.time = time.value || '12:00'; fresh(st); draw(); };
-  date.addEventListener('change', change); time.addEventListener('change', change);
-  const step = n => { Object.assign(i, shiftHours(i, n)); date.value = i.date; time.value = i.time; fresh(st); draw(); };
+  const dt = dtInput(i, { onChange: () => { dt.read(); fresh(st); draw(); } });
+  const step = n => { Object.assign(i, shiftHours(i, n)); dt.set(i); fresh(st); draw(); };
   function draw() {
     const r = qimenAt(...parseDT(i), qmOpt());
     out.replaceChildren(savedNote(st), h('div', 'panel',
@@ -203,8 +233,8 @@ function readQimen(view) {
       h('p', 'hint', '💡 연국(시가)기문 · 전반식 · 절기+부두로 국을 정해요. 홍국기문(홍국수·세·행년)은 아직 없어요.'));
   }
   top.append(
-    h('div', 'form-grid', field('날짜', date), field('시각', time)),
-    h('div', 'row', button('‹ 이전 시', () => step(-2), 'btn'), button('지금', () => { Object.assign(i, nowInput()); date.value = i.date; time.value = i.time; fresh(st); draw(); }, 'btn'), button('다음 시 ›', () => step(2), 'btn')),
+    h('div', 'form-grid', dt.el),
+    h('div', 'row', button('‹ 이전 시', () => step(-2), 'btn'), button('다음 시 ›', () => step(2), 'btn')),
     askForm(i, !!askText(i)));
   draw();
 }
@@ -217,7 +247,7 @@ function luSolar(y, m, d) { // 음력 → 양력, 그 달에 30일이 없으면 
 function qimenBirth(top, out) {
   const st = READ.qimenBirth ||= { input: { date: '', time: '', male: true } };
   const i = st.input;
-  const bd = birthDate(i), time = inp('time', i.time);
+  const bd = dtInput(i, { lunar: true, label: '생년월일시' });
   const sex = seg([[true, '남'], [false, '여']], i.male, v => { i.male = v; });
   const today = nowInput().date, tl = solarToLunar(today) || { y: +today.slice(0, 4), m: 1 };
   // 지금 보는 판의 날짜: 年局 = 그해 음력 생월·생일·생시, 月局 = 그해 그달 + 생일·생시, 日局 = 그날 + 생시
@@ -241,8 +271,8 @@ function qimenBirth(top, out) {
   }
   function chipBar(cd) { // 기본 말고 더 볼 것. 칩 자리는 늘 그대로 두고, 이 판·이 보기에서 못 쓰는 칩만 흐리게
     const layer = prefs.qmLayer || 'both';
-    const why = k => (layer === 'yeon' && !['door', 'star', 'god', 'jiban', 'dong'].includes(k) ? '홍국을 볼 때만 써요'
-      : layer === 'hong' && ['star', 'god', 'jiban'].includes(k) ? '연국을 볼 때만 써요' // 팔문은 홍국 팔문이라 홍국만 볼 때도 씀
+    const why = k => (layer === 'yeon' && !['door', 'star', 'god', 'jiban', 'kiui', 'dong'].includes(k) ? '홍국을 볼 때만 써요'
+      : layer === 'hong' && ['star', 'god', 'jiban', 'kiui'].includes(k) ? '연국을 볼 때만 써요' // 팔문은 홍국 팔문이라 홍국만 볼 때도 씀
       : cd.k !== 'won' && (k === 'daeun' || k === 'soun') ? '원명국에서만 써요' : '');
     const list = QM_CHIPS.flatMap((g, i) => [...(i ? ['|'] : []), ...g.map(([k, name]) => [k, name, why(k)])]);
     return chipRow('더 보기', list, prefs.qmShow ||= {}, draw);
@@ -254,13 +284,13 @@ function qimenBirth(top, out) {
     st.slot = cd.slot || '';
     const r = qimenAt(...parseDT({ date: cd.date, time: i.time }), qmOpt());
     const b0 = cd.k === 'won' ? r : qimenAt(...parseDT(i), qmOpt()), birth = b0.pillars, born = { yang: b0.dun === '양둔', ju: b0.ju }; // 소운은 원명국의 둔·국수로
-    const hk = honggukCalc(r.pillars, i.male, birth.sajuYear, r.dun === '양둔', born, { won: 'hour', year: 'year', month: 'month', day: 'day' }[cd.k], prefs.qmFive === 'ten');
+    const hk = honggukCalc(r.pillars, i.male, birth.sajuYear, r.dun === '양둔', born, (prefs.qmFive || 'ten') === 'ten');
     const thisYear = +today.slice(0, 4), won = cd.k === 'won';
     const hv = { hk, layer: prefs.qmLayer || 'both', show: prefs.qmShow || {}, thisYear, won, P: r.pillars }; // 대운·소운은 원명국에만
     if (won) { hv.years = {}; for (let y = thisYear; y < thisYear + 9; y++) hv.years[hkSoun(y, born)] = y; }
-    if (cd.k === 'year') { // 행년 궁(중5면 곤2)과 달: 달은 월지가 속한 궁에 고정(1월 寅 간8, 2월 卯 진3 …)
-      const hp = hkHaengnyeon(cd.y, i.male, birth.sajuYear);
-      Object.assign(hv, { haeng: hp === 5 ? 2 : hp, haengFrom5: hp === 5, haengYear: cd.y, months: {}, nowMonth: cd.y === tl.y ? tl.m : 0 });
+    if (cd.k === 'year') { // 행년 궁과 달: 나이는 그 판 날짜의 입춘 기준 해로 셈. 달은 월지가 속한 궁에 고정(1월 寅 간8, 2월 卯 진3 …)
+      const age = r.pillars.sajuYear - birth.sajuYear + 1;
+      Object.assign(hv, { haeng: age >= 1 ? hkHaengnyeon(age, i.male) : 0, haengAge: age, haengYear: cd.y, months: {}, nowMonth: cd.y === tl.y ? tl.m : 0 });
       for (let m = 1; m <= 12; m++) (hv.months[+Object.keys(QM_GUNG_JI).find(k => QM_GUNG_JI[k].includes(JI[(m + 1) % 12]))] ||= []).push(m);
     }
     Object.assign(r, { hk, hv, chartLabel: cd.label, chartDate: cd.k === 'won' ? '' : `양력 ${cd.date.replaceAll('-', '.')} (음력 ${(() => { const l = solarToLunar(cd.date); return l ? `${l.y}.${l.leap ? '윤' : ''}${pad2(l.m)}.${pad2(l.d)}` : '?'; })()}) ${i.time}` });
@@ -275,11 +305,11 @@ function qimenBirth(top, out) {
       chartBar(cd), chipBar(cd),
       drawQimen(r, (part, focus) => aiPart('qimenBirth', st, r, `${st.slot}${part}`, focus), hv)),
       ...aiBox('qimenBirth', st, r),
-      h('p', 'hint', '💡 연국기문 명반에 홍국을 겹쳤어요. 홍국 규칙은 참고 앱 판(남녀 원명국·年局·日局)과 맞췄어요. 홍국 팔문은 참고 앱 판으로 맞춘 추정이에요(양둔은 원명국 시주·年局 연주, 음둔은 일진). 태을구성·강약·기의백격은 아직 없어요.'));
+      h('p', 'hint', '💡 연국기문 명반에 홍국을 겹쳤어요. 홍국 규칙은 참고 앱(기문둔갑F)의 표·코드와 맞췄어요(팔문은 일진으로, 행년은 나이로). 태을구성·강약은 아직 없어요.'));
   }
   top.append(
-    h('div', 'form-grid', bd.el, field('태어난 시각', time), h('div', 'field', '성별', sex)),
-    h('div', 'row', button('명국 보기', () => { st.err = bd.read(); i.time = time.value; fresh(st); draw(); }, 'btn primary')));
+    h('div', 'form-grid', bd.el, h('div', 'field', '성별', sex)),
+    h('div', 'row', button('명국 보기', () => { st.err = bd.read(); fresh(st); draw(); }, 'btn primary')));
   draw();
 }
 
@@ -718,9 +748,9 @@ function qimenRules() {
     ruleRow('국 정하는 법', [['zhirun', '초신접기 (置閏)'], ['chaibo', '절기중심법 (拆補)']], 'qmJu', 'zhirun', {
       chaibo: '그날이 든 절기와 그날의 부두(직전 甲·己일)로 상·중·하원을 정해요. 중국 연국 기문에서 흔한 방식이에요.',
       zhirun: '상원 부두부터 절기마다 15일씩 붙이고, 초신이 9일 이상 쌓이면 망종·대설에 윤국을 둬요. 한국 홍연기문 계열에서 많이 쓰고, 참고 앱과 같아요. 이 앱의 기본이에요.' }),
-    ruleRow('홍국 지반 중궁 五', [['five', '五 그대로 (감1궁 六 …)'], ['ten', '十으로 돌림 (감1궁 一 …)']], 'qmFive', 'five', {
-      five: '지반 중궁수가 五면 바깥 지반수를 五에서 하나씩 더해 놓아요(감1궁 六, 곤2궁 七 …). 다른 중궁수와 같은 방식이에요.',
-      ten: '지반 중궁수가 五면 중궁은 五로 두고 바깥 지반수는 十에서 돌려요(감1궁 一, 곤2궁 二 … 궁 번호와 같음). 참고 앱(기문둔갑F)에 이 방식 표가 따로 있어요. 국 이름도 지반을 十으로 셈해요.' }),
+    ruleRow('홍국 지반 중궁 五', [['five', '五 그대로 (감1궁 六 …)'], ['ten', '十으로 돌림 (감1궁 一 …)']], 'qmFive', 'ten', {
+      five: '지반 중궁수가 五면 바깥 지반수를 五에서 하나씩 더해 놓아요(감1궁 六, 곤2궁 七 …). 다른 중궁수와 같은 방식이에요. 참고 앱(기문둔갑F) 설정의 B예요.',
+      ten: '지반 중궁수가 五면 중궁은 五로 두고 바깥 지반수는 十에서 돌려요(감1궁 一, 곤2궁 二 … 궁 번호와 같음). 국 이름도 지반을 十으로 셈하고, 공망 표시는 ◉로 해요. 참고 앱(기문둔갑F) 설정의 기본(A)과 같아서 이 앱의 기본이에요.' }),
     ruleRow('양둔 팔신', [['jj', '구진·주작'], ['hm', '백호·현무']], 'qmGods', 'jj', {
       hm: '양둔·음둔 모두 직부 등사 태음 육합 백호 현무 구지 구천.',
       jj: '양둔은 직부 등사 태음 육합 구진 주작 구지 구천, 음둔은 백호·현무(陽遁用勾陳朱雀). 참고 앱과 같아요. 이 앱의 기본이에요.' }),

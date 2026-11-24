@@ -137,7 +137,7 @@ main { width: 100%; max-width: var(--maxw); margin: 0 auto; padding: 24px 24px 8
 .grow { flex: 1; }
 label.field { display: flex; flex-direction: column; gap: 5px; font-size: calc(12.5px * var(--fs)); font-weight: 600; color: var(--muted); }
 label.field > input, label.field > select, label.field > textarea { color: var(--text); font-size: calc(14.5px * var(--fs)); font-weight: 400; }
-div.field:not(.birth) { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: calc(12.5px * var(--fs)); font-weight: 600; color: var(--muted); }
+div.field:not(.dt) { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: calc(12.5px * var(--fs)); font-weight: 600; color: var(--muted); }
 label.check { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
 .empty { text-align: center; color: var(--muted); padding: 36px 0; }
 
@@ -192,12 +192,11 @@ dialog h3 { margin: 22px 0 8px; padding-top: 16px; border-top: 1px solid var(--l
 .board-meta { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: calc(13px * var(--fs)); color: var(--muted); margin: 6px 0; }
 .board-meta b { color: var(--text); font-weight: 600; }
 .ai-text { white-space: pre-wrap; line-height: 1.7; }
-.birth { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 5px; font-size: calc(12.5px * var(--fs)); font-weight: 600; color: var(--muted); }
-.birth input { color: var(--text); font-size: calc(14.5px * var(--fs)); font-weight: 400; }
-.birth .check { font-weight: 400; }
-.birth input[type=date] { max-width: 15em; }
-.birth input[type=number] { width: 4.6em; }
-.birth input[type=number]:first-child { width: 6.2em; }
+.dt { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 6px; font-size: calc(12.5px * var(--fs)); font-weight: 600; color: var(--muted); }
+.dt input, .dt select { color: var(--text); font-size: calc(14.5px * var(--fs)); font-weight: 400; }
+.dt .check { font-weight: 400; }
+.dt-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; max-width: 26em; }
+.dt-txt { max-width: 26em; letter-spacing: .04em; }
 .calib-notes { margin: 0; padding-left: 1.2em; line-height: 1.7; }
 .calib-row + .calib-row { margin-top: 12px; }
 .calib-row .hint { margin: 4px 0 0; }
@@ -306,7 +305,7 @@ dialog h3 { margin: 22px 0 8px; padding-top: 16px; border-top: 1px solid var(--l
 .hk-s.star { color: var(--text); } .hk-s.god { color: var(--accent); } .hk-s.yun { color: var(--muted); } .hk-s.un { color: var(--muted); font-size: calc(11px * var(--fs)); }
 .hk-du { color: var(--du); font-size: calc(10.5px * var(--fs)); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .hk-foot { text-align: center; font-size: calc(11px * var(--fs)); }
-.hk-lab { color: var(--rel); font-weight: 600; } .hk-kong { color: var(--bad); font-size: calc(11px * var(--fs)); }
+.hk-lab { color: var(--rel); font-weight: 600; } .hk-kiui.gil { color: var(--good); } .hk-kiui.hyung { color: var(--bad); } .hk-kong { color: var(--bad); font-size: calc(11px * var(--fs)); }
 .hk-ss { text-align: center; font-size: calc(10px * var(--fs)); color: var(--muted); line-height: 1.4; }
 .hk-ss .fu { opacity: .5; }
 .hk-ages { display: block; width: 100%; margin-top: 2px; font-size: calc(9.5px * var(--fs)); color: var(--so); word-break: break-all; text-align: center; font-variant-numeric: tabular-nums; }
