@@ -116,7 +116,7 @@ function myeongriOf(i) {
 }
 function readMyeongri(view) {
   const mode = prefs.mrMode === 'cmp' ? 'cmp' : 'one';
-  const modeRow = h('div', 'row', seg([['one', '👤 원국'], ['cmp', '⚖️ 저장한 판 비교']], mode, v => { prefs.mrMode = v; savePrefs(); render(); }));
+  const modeRow = h('div', 'row', seg([['one', '원국'], ['cmp', '저장한 판 비교']], mode, v => { prefs.mrMode = v; savePrefs(); render(); }));
   if (mode === 'cmp') {
     const top = h('div', 'panel no-print', modeRow), out = h('div');
     out.style.marginTop = '12px';
@@ -211,7 +211,7 @@ function readLiuren(view) {
 // ---------- 기문 ----------
 function readQimen(view) {
   const mode = ['now', 'cmp'].includes(prefs.qmMode) ? prefs.qmMode : 'birth'; // 기본은 명국
-  const top = h('div', 'panel no-print', h('div', 'row', seg([['birth', '👤 명국'], ['now', '⏱ 시가 포국'], ['cmp', '⚖️ 비교']], mode, v => { prefs.qmMode = v; savePrefs(); render(); })));
+  const top = h('div', 'panel no-print', h('div', 'row', seg([['birth', '명국'], ['now', '시가 포국'], ['cmp', '비교']], mode, v => { prefs.qmMode = v; savePrefs(); render(); })));
   const out = h('div');
   out.style.marginTop = '12px';
   view.replaceChildren(top, out);

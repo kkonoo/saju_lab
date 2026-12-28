@@ -373,6 +373,7 @@ dialog h3 { margin: 22px 0 8px; padding-top: 16px; border-top: 1px solid var(--l
   .subj-nav button { padding: 0 10px; font-size: calc(14.5px * var(--fs)); }
   .top-tools .icon-btn, .avatar { width: 36px; height: 36px; }
   .page-head[data-sub="read"] .lead, .page-head[data-sub="calib"] .lead { display: none; }
+  .panel > .row > .btn.primary:only-child { width: 100%; padding-block: 11px; } /* 폰: 주 단추는 가로 가득 */
 }
 @media (max-width: 420px) {
   .qm-cell.hk { padding: 4px 3px 5px; }
